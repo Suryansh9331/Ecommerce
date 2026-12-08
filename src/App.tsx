@@ -120,6 +120,7 @@ const Games = lazy(() => import('./pages/Games'));
 const BecomeMerchant = lazy(() => import('./pages/BecomeMerchant'));
 const Order = lazy(() => import('./pages/Order'));
 const TrackOrder = lazy(() => import('./pages/TrackOrder'));
+const OrderTracking = lazy(() => import('./pages/OrderTracking'));
 const NewProduct = lazy(() => import('./pages/NewProduct'));
 const OrderConfirmationPage = lazy(() => import('./pages/OrderConfirmationPage'));
 const PaymentPage = lazy(() => import('./pages/PaymentPage'));
@@ -620,6 +621,7 @@ const App: React.FC = () => {
                               <Route path="/orders" element={<Order />} />
                               <Route path="/track-order" element={<TrackOrder />} />
                               <Route path="/track/:orderId" element={<TrackOrder />} />
+                              <Route path="/orders/:orderId/tracking" element={<OrderTracking />} />
                               <Route path="/refund/:orderId" element={<Refund />} />
                               <Route path="/exchange/:orderId" element={<Exchange />} />
                               <Route path="/review/:orderId" element={<Review />} />

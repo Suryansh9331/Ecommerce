@@ -316,6 +316,40 @@ export async function adminListAdjustments(params: {
   return jsonOrThrow(resp);
 }
 
+export interface Gstr1Response {
+  gstin: string;
+  fp: string;
+  b2b: Array<{ ctin: string; inv: unknown[] }>;
+  b2cl: Array<{ pos: string; inv: unknown[] }>;
+  b2cs: Array<Record<string, unknown>>;
+  _meta: {
+    merchant_id: number;
+    business_name: string;
+    invoice_count: number;
+    generated_at: string;
+  };
+}
+
+export async function adminFetchGstr1Json(
+  merchantId: number,
+  month: string
+): Promise<Gstr1Response> {
+  const resp = await fetch(
+    `${API_BASE_URL}/api/superadmin/gstr-1/${merchantId}/${month}.json`,
+    { headers: authHeaders() }
+  );
+  return jsonOrThrow<Gstr1Response>(resp);
+}
+
+export async function adminDownloadGstr1Json(
+  merchantId: number,
+  month: string
+): Promise<void> {
+  const data = await adminFetchGstr1Json(merchantId, month);
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  triggerDownload(blob, `gstr-1-${merchantId}-${month}.json`);
+}
+
 export async function adminCreateAdjustment(payload: {
   merchant_id: number;
   amount: number | string;

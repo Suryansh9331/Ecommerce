@@ -851,6 +851,16 @@ const Order: React.FC = () => {
                     >
                       Track Order
                     </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/orders/${order.order_id}/tracking`);
+                      }}
+                      className="px-3 sm:px-4 py-2 text-primary-600 border border-primary-600 rounded-lg hover:bg-primary-50 transition-colors flex items-center gap-2 text-sm"
+                      data-testid={`timeline-${order.order_id}`}
+                    >
+                      Timeline
+                    </button>
                     {order.tracking_info && (
                       <button
                         onClick={(e) => {

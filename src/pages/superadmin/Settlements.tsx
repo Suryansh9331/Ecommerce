@@ -24,6 +24,7 @@ import {
   Settlement,
   SettlementStatus,
   adminCreateAdjustment,
+  adminDownloadGstr1Json,
   adminDownloadGstr8Csv,
   adminDownloadGstr8Json,
   adminDownloadPendingPayoutsCsv,
@@ -65,6 +66,10 @@ const Settlements: React.FC = () => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   })();
   const [gstr8Month, setGstr8Month] = useState(defaultMonth);
+
+  // GSTR-1 per-merchant inputs
+  const [gstr1MerchantId, setGstr1MerchantId] = useState('');
+  const [gstr1Month, setGstr1Month] = useState(defaultMonth);
 
   const loadAll = async () => {
     setLoading(true);
@@ -253,6 +258,46 @@ const Settlements: React.FC = () => {
         </div>
         <p className="text-xs text-gray-500 mt-2">
           JSON is rate-wise per GSTIN — matches the GSTR-8 return shape. CSV is a flat summary.
+        </p>
+      </div>
+
+      {/* GSTR-1 per-merchant panel */}
+      <div className="rounded-lg border border-gray-200 bg-white p-4" data-testid="gstr1-panel">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-sm font-medium text-gray-900">GSTR-1 (outward supplies) per merchant:</span>
+          <input
+            type="number"
+            min={1}
+            placeholder="Merchant ID"
+            value={gstr1MerchantId}
+            onChange={e => setGstr1MerchantId(e.target.value)}
+            className="w-32 rounded-md border-gray-300 text-sm focus:border-primary-500 focus:ring-primary-500"
+            data-testid="gstr1-merchant-input"
+          />
+          <input
+            type="month"
+            value={gstr1Month}
+            onChange={e => setGstr1Month(e.target.value)}
+            className="rounded-md border-gray-300 text-sm focus:border-primary-500 focus:ring-primary-500"
+            data-testid="gstr1-month-input"
+          />
+          <button
+            onClick={() => {
+              const id = parseInt(gstr1MerchantId, 10);
+              if (!id) { toast.error('Enter a merchant ID'); return; }
+              adminDownloadGstr1Json(id, gstr1Month).catch(e =>
+                toast.error(e instanceof Error ? e.message : 'Download failed')
+              );
+            }}
+            className="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            data-testid="gstr1-download-btn"
+          >
+            <ArrowDownTrayIcon className="h-4 w-4" />
+            Download JSON
+          </button>
+        </div>
+        <p className="text-xs text-gray-500 mt-2">
+          Matches the GST portal's offline tool upload format. CA imports the file; zero transcription.
         </p>
       </div>
 
