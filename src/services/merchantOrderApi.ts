@@ -129,6 +129,28 @@ export async function getLabel(
   return parseJsonOrThrow<LabelResponse>(resp);
 }
 
+export interface CancelOrderResponse {
+  order_id: string;
+  order_status: string;
+  reason: string;
+  stock_lines_restored: number;
+}
+
+export async function cancelMerchantOrder(
+  orderId: string,
+  reason: string
+): Promise<CancelOrderResponse> {
+  const resp = await fetch(
+    `${API_BASE_URL}/api/merchant-dashboard/orders/${orderId}/cancel`,
+    {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ reason }),
+    }
+  );
+  return parseJsonOrThrow<CancelOrderResponse>(resp);
+}
+
 export async function setEwayBill(
   orderId: string,
   ewayBillNumber: string

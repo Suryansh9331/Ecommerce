@@ -21,6 +21,7 @@ import {
   acceptOrder,
   markRts,
   bulkRts,
+  cancelMerchantOrder,
   getLabel,
   tabForStatus,
   OrderTab,
@@ -175,7 +176,7 @@ interface MobileOrderCardProps {
   onAccept?: (id: string) => void;
   onMarkRts?: (id: string) => void;
   onPrintLabel?: (id: string) => void;
-  busy?: 'accept' | 'rts' | 'label' | null;
+  busy?: 'accept' | 'rts' | 'label' | 'cancel' | null;
   selected?: boolean;
   onToggleSelect?: (id: string) => void;
   showActions?: boolean;
@@ -325,7 +326,10 @@ const Orders: React.FC = () => {
   const [selectedPayment, setSelectedPayment] = useState('All');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [rowBusy, setRowBusy] = useState<Record<string, 'accept' | 'rts' | 'label' | null>>({});
+  const [rowBusy, setRowBusy] = useState<Record<string, 'accept' | 'rts' | 'label' | 'cancel' | null>>({});
+  const [cancelFor, setCancelFor] = useState<Order | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelBusy, setCancelBusy] = useState(false);
   const [dateRange, setDateRange] = useState<{ start: string, end: string }>({
     start: '',
     end: '',
@@ -541,6 +545,28 @@ const Orders: React.FC = () => {
       toast.error(e instanceof Error ? e.message : 'Mark RTS failed');
     } finally {
       setRowBusy(prev => ({ ...prev, [orderId]: null }));
+    }
+  };
+
+  const handleConfirmCancel = async () => {
+    if (!cancelFor) return;
+    if (!cancelReason.trim()) {
+      toast.error('Reason is required.');
+      return;
+    }
+    setCancelBusy(true);
+    try {
+      const r = await cancelMerchantOrder(cancelFor.order_id, cancelReason.trim());
+      toast.success(
+        `Cancelled — restored stock on ${r.stock_lines_restored} line(s)`
+      );
+      setCancelFor(null);
+      setCancelReason('');
+      await fetchOrders();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Cancel failed');
+    } finally {
+      setCancelBusy(false);
     }
   };
 
@@ -980,6 +1006,17 @@ const Orders: React.FC = () => {
                               {busy === 'label' ? '…' : 'Print Label'}
                             </button>
                           )}
+                          {activeTab === 'to_ship' && s !== 'pending_shipment' && (
+                            <button
+                              onClick={() => { setCancelFor(order); setCancelReason(''); }}
+                              disabled={busy === 'cancel'}
+                              className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-white px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                              data-testid={`cancel-${order.order_id}`}
+                            >
+                              <ExclamationTriangleIcon className="h-3.5 w-3.5" />
+                              Cancel
+                            </button>
+                          )}
                           <Link to={`/business/orders/${order.order_id}`} className="text-primary-600 hover:text-primary-900">
                             <EyeIcon className="h-5 w-5" />
                           </Link>
@@ -1064,8 +1101,59 @@ const Orders: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Cancel modal — Sprint 6 */}
+      {cancelFor && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          onClick={() => !cancelBusy && setCancelFor(null)}
+          data-testid="cancel-modal"
+        >
+          <div
+            className="bg-white rounded-lg shadow-xl max-w-md w-full p-5"
+            onClick={e => e.stopPropagation()}
+          >
+            <h3 className="text-base font-semibold text-gray-900">
+              Cancel order {cancelFor.order_id}
+            </h3>
+            <p className="text-sm text-gray-600 mt-1">
+              Stock on your line items will be restored. Buyer will be refunded
+              via your refund flow. Cancellation reason is logged on the order.
+            </p>
+            <label className="block mt-4 text-xs font-medium text-gray-700">
+              Reason (required)
+            </label>
+            <textarea
+              rows={3}
+              value={cancelReason}
+              onChange={e => setCancelReason(e.target.value)}
+              placeholder="e.g. Out of stock after unexpected supplier delay"
+              className="mt-1 w-full rounded-md border-gray-300 text-sm focus:border-primary-500 focus:ring-primary-500"
+              data-testid="cancel-reason-input"
+              autoFocus
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                onClick={() => setCancelFor(null)}
+                disabled={cancelBusy}
+                className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+              >
+                Back
+              </button>
+              <button
+                onClick={handleConfirmCancel}
+                disabled={cancelBusy || !cancelReason.trim()}
+                className="rounded-md bg-rose-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-700 disabled:opacity-60"
+                data-testid="cancel-confirm"
+              >
+                {cancelBusy ? 'Cancelling…' : 'Confirm cancel'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
 
-export default Orders; 
+export default Orders;

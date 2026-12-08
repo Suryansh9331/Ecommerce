@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { formatMoney } from "../utils/money";
 import { buyerRequestReturn } from '../services/returnsApi';
+import { isValidGstin, normalizeGstin, setBuyerGstin } from '../services/buyerGstinApi';
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 interface OrderItem {
@@ -85,6 +86,9 @@ const Order: React.FC = () => {
   const [returnFor, setReturnFor] = useState<Order | null>(null);
   const [returnReason, setReturnReason] = useState('');
   const [returnBusy, setReturnBusy] = useState(false);
+  const [gstinFor, setGstinFor] = useState<Order | null>(null);
+  const [gstinValue, setGstinValue] = useState('');
+  const [gstinBusy, setGstinBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -411,6 +415,30 @@ const Order: React.FC = () => {
         const reviewTrackingInfo = await fetchOrderTracking(order.order_id);
         navigate(`/review/${order.order_id}`, { state: { order, trackingInfo: reviewTrackingInfo } });
         break;
+    }
+  };
+
+  const handleSubmitGstin = async () => {
+    if (!gstinFor) return;
+    const normalized = normalizeGstin(gstinValue);
+    if (!isValidGstin(normalized)) {
+      toast.error('GSTIN must be 15 chars (state code + PAN + entity + checksum).');
+      return;
+    }
+    setGstinBusy(true);
+    try {
+      const r = await setBuyerGstin(gstinFor.order_id, normalized);
+      if (r.locked) {
+        toast.success('Invoice already issued — GSTIN cannot be changed now.');
+      } else {
+        toast.success('GSTIN saved. Your invoice will be filed as B2B.');
+      }
+      setGstinFor(null);
+      setGstinValue('');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to save GSTIN');
+    } finally {
+      setGstinBusy(false);
     }
   };
 
@@ -861,6 +889,17 @@ const Order: React.FC = () => {
                     >
                       Timeline
                     </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setGstinFor(order);
+                        setGstinValue('');
+                      }}
+                      className="px-3 sm:px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2 text-sm"
+                      data-testid={`gstin-${order.order_id}`}
+                    >
+                      Add GSTIN
+                    </button>
                     {order.tracking_info && (
                       <button
                         onClick={(e) => {
@@ -929,6 +968,59 @@ const Order: React.FC = () => {
       )}
   </>
   )}
+
+      {/* GSTIN modal — Sprint 6 */}
+      {gstinFor && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          onClick={() => !gstinBusy && setGstinFor(null)}
+          data-testid="gstin-modal"
+        >
+          <div
+            className="bg-white rounded-lg shadow-xl max-w-md w-full p-5"
+            onClick={e => e.stopPropagation()}
+          >
+            <h3 className="text-base font-semibold text-gray-900">
+              Add GSTIN — {gstinFor.order_id}
+            </h3>
+            <p className="text-sm text-gray-600 mt-1">
+              Enter your business GSTIN so this order's invoice is filed as
+              B2B. You'll be able to claim input tax credit. Only works
+              before the invoice is issued — once it's issued, this locks.
+            </p>
+            <label className="block mt-4 text-xs font-medium text-gray-700">
+              Your GSTIN (15 chars)
+            </label>
+            <input
+              type="text"
+              value={gstinValue}
+              onChange={e => setGstinValue(e.target.value.toUpperCase())}
+              maxLength={15}
+              placeholder="e.g. 27ABCDE1234F1Z5"
+              className="mt-1 w-full rounded-md border-gray-300 text-sm font-mono focus:border-primary-500 focus:ring-primary-500"
+              data-testid="gstin-input"
+              autoFocus
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                onClick={() => setGstinFor(null)}
+                disabled={gstinBusy}
+                className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSubmitGstin}
+                disabled={gstinBusy || !isValidGstin(gstinValue)}
+                className="rounded-md bg-primary-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-60"
+                data-testid="gstin-submit"
+              >
+                {gstinBusy ? 'Saving…' : 'Save GSTIN'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Return request modal — Sprint 4 */}
       {returnFor && (
