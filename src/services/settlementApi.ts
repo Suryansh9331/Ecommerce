@@ -112,6 +112,36 @@ export interface SettlementPreview {
   }>;
 }
 
+export interface SettlementAdjustment {
+  adjustment_id: number;
+  merchant_id: number;
+  amount: string;
+  reason_code: string;
+  description: string;
+  applied_to_settlement_id: number | null;
+  created_by_user_id: number | null;
+  created_at: string;
+}
+
+export interface Gstr8JsonEntry {
+  gstin: string;
+  business_name: string;
+  gst_rate_pct: string;
+  taxable_supply: string;
+  tcs_collected: string;
+}
+
+export interface Gstr8JsonResponse {
+  month: string;
+  generated_at: string;
+  entries: Gstr8JsonEntry[];
+  totals: {
+    taxable_supply: string;
+    tcs_collected: string;
+  };
+  entry_count: number;
+}
+
 export interface AdminAlert {
   alert_id: number;
   severity: 'info' | 'warning' | 'critical';
@@ -258,6 +288,49 @@ export async function adminDownloadPendingPayoutsCsv(): Promise<void> {
   );
   const blob = await blobOrThrow(resp);
   triggerDownload(blob, 'pending-payouts.csv');
+}
+
+export async function adminFetchGstr8Json(month: string): Promise<Gstr8JsonResponse> {
+  const resp = await fetch(
+    `${API_BASE_URL}/api/superadmin/settlements/gstr-8/${month}.json`,
+    { headers: authHeaders() }
+  );
+  return jsonOrThrow<Gstr8JsonResponse>(resp);
+}
+
+export async function adminDownloadGstr8Json(month: string): Promise<void> {
+  const data = await adminFetchGstr8Json(month);
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  triggerDownload(blob, `gstr-8-${month}.json`);
+}
+
+export async function adminListAdjustments(params: {
+  merchant_id?: number;
+  applied?: boolean;
+} = {}): Promise<{ adjustments: SettlementAdjustment[] }> {
+  const q = new URLSearchParams();
+  if (params.merchant_id) q.set('merchant_id', String(params.merchant_id));
+  if (params.applied !== undefined) q.set('applied', params.applied ? '1' : '0');
+  const url = `${API_BASE_URL}/api/superadmin/settlements/adjustments${q.toString() ? '?' + q : ''}`;
+  const resp = await fetch(url, { headers: authHeaders() });
+  return jsonOrThrow(resp);
+}
+
+export async function adminCreateAdjustment(payload: {
+  merchant_id: number;
+  amount: number | string;
+  reason_code: string;
+  description: string;
+}): Promise<SettlementAdjustment> {
+  const resp = await fetch(
+    `${API_BASE_URL}/api/superadmin/settlements/adjustments`,
+    {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(payload),
+    }
+  );
+  return jsonOrThrow(resp);
 }
 
 export async function adminDownloadGstr8Csv(month: string): Promise<void> {

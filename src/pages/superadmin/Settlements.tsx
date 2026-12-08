@@ -23,7 +23,9 @@ import {
   AdminAlert,
   Settlement,
   SettlementStatus,
+  adminCreateAdjustment,
   adminDownloadGstr8Csv,
+  adminDownloadGstr8Json,
   adminDownloadPendingPayoutsCsv,
   adminHoldSettlement,
   adminListAlerts,
@@ -48,6 +50,13 @@ const Settlements: React.FC = () => {
   const [releaseFor, setReleaseFor] = useState<Settlement | null>(null);
   const [bankRef, setBankRef] = useState('');
   const [releaseBusy, setReleaseBusy] = useState(false);
+
+  // Adjustment modal state
+  const [adjustFor, setAdjustFor] = useState<Settlement | null>(null);
+  const [adjAmount, setAdjAmount] = useState('');
+  const [adjReason, setAdjReason] = useState('refund_clawback');
+  const [adjDescription, setAdjDescription] = useState('');
+  const [adjBusy, setAdjBusy] = useState(false);
 
   // GSTR-8 month input (defaults to previous month, filable in current month)
   const defaultMonth = (() => {
@@ -130,6 +139,40 @@ const Settlements: React.FC = () => {
     }
   };
 
+  const handleCreateAdjustment = async () => {
+    if (!adjustFor) return;
+    const amtNum = parseFloat(adjAmount);
+    if (Number.isNaN(amtNum) || amtNum === 0) {
+      toast.error('Enter a non-zero signed amount (negative = claw-back)');
+      return;
+    }
+    if (!adjDescription.trim()) {
+      toast.error('Description is required');
+      return;
+    }
+    setAdjBusy(true);
+    try {
+      await adminCreateAdjustment({
+        merchant_id: adjustFor.merchant_id,
+        amount: adjAmount,
+        reason_code: adjReason,
+        description: adjDescription.trim(),
+      });
+      toast.success(
+        `Adjustment of ${formatRupees(adjAmount)} queued for merchant ${
+          adjustFor.merchant_business_name || adjustFor.merchant_id
+        } — applies on next cycle`
+      );
+      setAdjustFor(null);
+      setAdjAmount('');
+      setAdjDescription('');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Adjustment failed');
+    } finally {
+      setAdjBusy(false);
+    }
+  };
+
   const handleResolveAlert = async (a: AdminAlert) => {
     const notes = prompt('Resolution notes (optional):') || undefined;
     try {
@@ -193,9 +236,24 @@ const Settlements: React.FC = () => {
             data-testid="gstr8-download-btn"
           >
             <ArrowDownTrayIcon className="h-4 w-4" />
-            Download CSV
+            CSV (summary)
+          </button>
+          <button
+            onClick={() =>
+              adminDownloadGstr8Json(gstr8Month).catch(e =>
+                toast.error(e instanceof Error ? e.message : 'Download failed')
+              )
+            }
+            className="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            data-testid="gstr8-json-download-btn"
+          >
+            <ArrowDownTrayIcon className="h-4 w-4" />
+            JSON (rate-wise, for filing)
           </button>
         </div>
+        <p className="text-xs text-gray-500 mt-2">
+          JSON is rate-wise per GSTIN — matches the GSTR-8 return shape. CSV is a flat summary.
+        </p>
       </div>
 
       {/* Alerts */}
@@ -289,7 +347,7 @@ const Settlements: React.FC = () => {
                     </td>
                     <td className="px-4 py-2 font-mono text-xs text-gray-700">{s.bank_reference || '—'}</td>
                     <td className="px-4 py-2 text-right">
-                      <div className="inline-flex gap-1">
+                      <div className="inline-flex gap-1 flex-wrap justify-end">
                         {s.status === 'pending' && (
                           <>
                             <button
@@ -308,6 +366,21 @@ const Settlements: React.FC = () => {
                               Hold
                             </button>
                           </>
+                        )}
+                        {s.status === 'released' && (
+                          <button
+                            onClick={() => {
+                              setAdjustFor(s);
+                              setAdjAmount('');
+                              setAdjReason('refund_clawback');
+                              setAdjDescription('');
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100"
+                            data-testid={`adjust-${s.settlement_id}`}
+                            title="Create a signed adjustment to apply on this merchant's next cycle"
+                          >
+                            Adjust next cycle
+                          </button>
                         )}
                         {s.status === 'held' && (
                           <button
@@ -374,6 +447,92 @@ const Settlements: React.FC = () => {
                 data-testid="release-confirm"
               >
                 {releaseBusy ? 'Releasing…' : 'Confirm release'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Adjustment modal */}
+      {adjustFor && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          onClick={() => !adjBusy && setAdjustFor(null)}
+          data-testid="adjust-modal"
+        >
+          <div
+            className="bg-white rounded-lg shadow-xl max-w-md w-full p-5"
+            onClick={e => e.stopPropagation()}
+          >
+            <h3 className="text-base font-semibold text-gray-900">
+              Adjust next cycle for {adjustFor.merchant_business_name || `merchant #${adjustFor.merchant_id}`}
+            </h3>
+            <p className="text-sm text-gray-600 mt-1">
+              The signed amount below folds into this merchant's next settlement.
+              Use <strong>negative</strong> to claw back money (e.g. post-release refund).
+            </p>
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-gray-700">
+                  Amount (signed, Rs)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={adjAmount}
+                  onChange={e => setAdjAmount(e.target.value)}
+                  placeholder="-100.00"
+                  className="mt-1 w-full rounded-md border-gray-300 text-sm focus:border-primary-500 focus:ring-primary-500"
+                  data-testid="adjust-amount-input"
+                  autoFocus
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-700">
+                  Reason
+                </label>
+                <select
+                  value={adjReason}
+                  onChange={e => setAdjReason(e.target.value)}
+                  className="mt-1 w-full rounded-md border-gray-300 text-sm focus:border-primary-500 focus:ring-primary-500"
+                  data-testid="adjust-reason-select"
+                >
+                  <option value="refund_clawback">Refund claw-back</option>
+                  <option value="promo_credit">Promo credit</option>
+                  <option value="commission_correction">Commission correction</option>
+                  <option value="penalty">Penalty</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-700">
+                  Description (shown on audit trail)
+                </label>
+                <textarea
+                  rows={3}
+                  value={adjDescription}
+                  onChange={e => setAdjDescription(e.target.value)}
+                  placeholder="e.g. Buyer returned order ORD-ABC123 after Dec 10 settlement was released."
+                  className="mt-1 w-full rounded-md border-gray-300 text-sm focus:border-primary-500 focus:ring-primary-500"
+                  data-testid="adjust-description-input"
+                />
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                onClick={() => setAdjustFor(null)}
+                disabled={adjBusy}
+                className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleCreateAdjustment}
+                disabled={adjBusy || !adjAmount.trim() || !adjDescription.trim()}
+                className="rounded-md bg-amber-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-60"
+                data-testid="adjust-confirm"
+              >
+                {adjBusy ? 'Creating…' : 'Queue adjustment'}
               </button>
             </div>
           </div>

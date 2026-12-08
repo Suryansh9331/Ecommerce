@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { toast } from 'react-hot-toast';
 import { Eye, EyeOff, Check, X } from 'lucide-react';
+import { validateBankDetails } from '../../utils/bankValidator';
 
 interface ProfileData {
   first_name: string;
@@ -293,7 +294,24 @@ const Settings: React.FC = () => {
   // Save account and bank details
   const handleAccountSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
+    // Client-side bank validation — mirror of the backend gate, gives
+    // instant feedback instead of a round-trip 400.
+    if (bankAccountData.account_number || bankAccountData.ifsc_code) {
+      const check = validateBankDetails(
+        bankAccountData.account_number,
+        bankAccountData.ifsc_code,
+      );
+      if (!check.ok) {
+        const msg = check.errors.account_number || check.errors.ifsc_code;
+        if (msg) toast.error(msg);
+        return;
+      }
+      // Use the normalized values (strips spaces, uppercases IFSC).
+      bankAccountData.account_number = check.normalized.account_number;
+      bankAccountData.ifsc_code = check.normalized.ifsc_code;
+    }
+
     setIsSaving(true);
     try {
       // Update profile with account and bank details
