@@ -165,6 +165,7 @@ const BusinessProducts = lazy(() => import('./pages/business/catalog/Products'))
 const BusinessOrders = lazy(() => import('./pages/business/Orders'));
 const BusinessOrderDetail = lazy(() => import('./pages/business/OrderDetail'));
 const BusinessPayouts = lazy(() => import('./pages/business/Payouts'));
+const BusinessReturns = lazy(() => import('./pages/business/Returns'));
 const BusinessCustomers = lazy(() => import('./pages/business/Customers'));
 const Verification = lazy(() => import('./pages/business/Verification'));
 const ProductPlacements = lazy(() => import('./pages/business/ProductPlacements'));
@@ -438,6 +439,7 @@ const App: React.FC = () => {
                       <Route path="orders" element={<BusinessOrders />} />
                       <Route path="orders/:orderId" element={<BusinessOrderDetail />} />
                       <Route path="payouts" element={<BusinessPayouts />} />
+                      <Route path="returns" element={<BusinessReturns />} />
                       <Route path="customers" element={<BusinessCustomers />} />
                       <Route path="reviews" element={<Reviews />} />
                       <Route path="reports/sales" element={<Sales />} />

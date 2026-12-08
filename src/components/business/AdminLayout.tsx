@@ -26,6 +26,7 @@ import {
   UserCircleIcon,
   VideoCameraIcon,
   BanknotesIcon,
+  ArrowUturnLeftIcon,
 } from "@heroicons/react/24/outline";
 import { Package, Ruler } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -48,6 +49,7 @@ const navigationItems = [
     ],
   },
   { name: "Orders", path: "/business/orders", icon: ShoppingBagIcon },
+  { name: "Returns", path: "/business/returns", icon: ArrowUturnLeftIcon },
   { name: "Payouts", path: "/business/payouts", icon: BanknotesIcon },
   { name: "Inventory", path: "/business/inventory", icon: Package },
   // { name: 'Customers', path: '/business/customers', icon: UserGroupIcon },

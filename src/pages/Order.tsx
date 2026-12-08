@@ -6,6 +6,7 @@ import { toast } from 'react-hot-toast';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { formatMoney } from "../utils/money";
+import { buyerRequestReturn } from '../services/returnsApi';
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 interface OrderItem {
@@ -81,6 +82,9 @@ const Order: React.FC = () => {
   const [filterOpen, setFilterOpen] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState('all');
   const [orders, setOrders] = useState<Order[]>([]);
+  const [returnFor, setReturnFor] = useState<Order | null>(null);
+  const [returnReason, setReturnReason] = useState('');
+  const [returnBusy, setReturnBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -398,13 +402,40 @@ const Order: React.FC = () => {
         navigate(`/exchange/${order.order_id}`, { state: { order, trackingInfo: exchangeTrackingInfo } });
         break;
       case 'return':
-        const returnTrackingInfo = await fetchOrderTracking(order.order_id);
-        navigate(`/refund/${order.order_id}`, { state: { order, trackingInfo: returnTrackingInfo } });
+        // Open the quick inline request flow. The richer /refund/:id page
+        // continues to exist for users who want the detailed form; that
+        // page should call the same buyerRequestReturn API behind the scenes.
+        setReturnFor(order);
         break;
       case 'review':
         const reviewTrackingInfo = await fetchOrderTracking(order.order_id);
         navigate(`/review/${order.order_id}`, { state: { order, trackingInfo: reviewTrackingInfo } });
         break;
+    }
+  };
+
+  const handleSubmitReturnRequest = async () => {
+    if (!returnFor) return;
+    if (!returnReason.trim()) {
+      toast.error('Please tell us why you want to return this order.');
+      return;
+    }
+    setReturnBusy(true);
+    try {
+      await buyerRequestReturn(returnFor.order_id, returnReason.trim());
+      toast.success('Return request submitted — seller will respond shortly.');
+      setReturnFor(null);
+      setReturnReason('');
+      // Soft-update local state so the UI reflects the new status
+      setOrders(prev => prev.map(o =>
+        o.order_id === returnFor.order_id
+          ? { ...o, order_status: 'return_requested' }
+          : o
+      ));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to request return');
+    } finally {
+      setReturnBusy(false);
     }
   };
 
@@ -888,8 +919,58 @@ const Order: React.FC = () => {
       )}
   </>
   )}
+
+      {/* Return request modal — Sprint 4 */}
+      {returnFor && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          onClick={() => !returnBusy && setReturnFor(null)}
+          data-testid="return-request-modal"
+        >
+          <div
+            className="bg-white rounded-lg shadow-xl max-w-md w-full p-5"
+            onClick={e => e.stopPropagation()}
+          >
+            <h3 className="text-base font-semibold text-gray-900">
+              Request return — {returnFor.order_id}
+            </h3>
+            <p className="text-sm text-gray-600 mt-1">
+              The seller will review your request. If approved, you'll receive a pickup confirmation and the refund is processed after the item is inspected.
+            </p>
+            <label className="block mt-4 text-xs font-medium text-gray-700">
+              Why do you want to return this?
+            </label>
+            <textarea
+              rows={3}
+              value={returnReason}
+              onChange={e => setReturnReason(e.target.value)}
+              placeholder="e.g. Product arrived damaged / wrong item delivered / size issue"
+              className="mt-1 w-full rounded-md border-gray-300 text-sm focus:border-primary-500 focus:ring-primary-500"
+              data-testid="return-reason-input"
+              autoFocus
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                onClick={() => setReturnFor(null)}
+                disabled={returnBusy}
+                className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSubmitReturnRequest}
+                disabled={returnBusy || !returnReason.trim()}
+                className="rounded-md bg-primary-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-60"
+                data-testid="return-request-submit"
+              >
+                {returnBusy ? 'Submitting…' : 'Submit request'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
 
-export default Order; 
+export default Order;
