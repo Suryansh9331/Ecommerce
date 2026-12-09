@@ -120,6 +120,7 @@ const Games = lazy(() => import('./pages/Games'));
 const BecomeMerchant = lazy(() => import('./pages/BecomeMerchant'));
 const Order = lazy(() => import('./pages/Order'));
 const TrackOrder = lazy(() => import('./pages/TrackOrder'));
+const OrderTracking = lazy(() => import('./pages/OrderTracking'));
 const NewProduct = lazy(() => import('./pages/NewProduct'));
 const OrderConfirmationPage = lazy(() => import('./pages/OrderConfirmationPage'));
 const PaymentPage = lazy(() => import('./pages/PaymentPage'));
@@ -164,6 +165,8 @@ const BusinessDashboard = lazy(() => import('./pages/business/Dashboard'));
 const BusinessProducts = lazy(() => import('./pages/business/catalog/Products'));
 const BusinessOrders = lazy(() => import('./pages/business/Orders'));
 const BusinessOrderDetail = lazy(() => import('./pages/business/OrderDetail'));
+const BusinessPayouts = lazy(() => import('./pages/business/Payouts'));
+const BusinessReturns = lazy(() => import('./pages/business/Returns'));
 const BusinessCustomers = lazy(() => import('./pages/business/Customers'));
 const Verification = lazy(() => import('./pages/business/Verification'));
 const ProductPlacements = lazy(() => import('./pages/business/ProductPlacements'));
@@ -208,6 +211,7 @@ const MarketplaceHealth = lazy(() => import('./pages/superadmin/MarketplaceHealt
 const PlatformPerformance = lazy(() => import('./pages/superadmin/PlatformPerformance'));
 const MerchantManagement = lazy(() => import('./pages/superadmin/MerchantManagement'));
 const GSTRuleManagement = lazy(() => import('./pages/superadmin/GSTRuleManagement'));
+const AdminSettlements = lazy(() => import('./pages/superadmin/Settlements'));
 const Categories = lazy(() => import('./pages/superadmin/Categories'));
 const Attribute = lazy(() => import('./pages/superadmin/Attribute'));
 const BrandCreation = lazy(() => import('./pages/superadmin/BrandCreation'));
@@ -435,6 +439,8 @@ const App: React.FC = () => {
                       <Route path="verification-pending" element={<VerificationStatus />} />
                       <Route path="orders" element={<BusinessOrders />} />
                       <Route path="orders/:orderId" element={<BusinessOrderDetail />} />
+                      <Route path="payouts" element={<BusinessPayouts />} />
+                      <Route path="returns" element={<BusinessReturns />} />
                       <Route path="customers" element={<BusinessCustomers />} />
                       <Route path="reviews" element={<Reviews />} />
                       <Route path="reports/sales" element={<Sales />} />
@@ -509,6 +515,7 @@ const App: React.FC = () => {
                     <Route path="refund-and-return" element={<RefundAndReturnManagement />} />
                     <Route path="promotions" element={<Promotions />} />
                     <Route path="gst-management" element={<GSTRuleManagement />} />
+                    <Route path="settlements" element={<AdminSettlements />} />
                     <Route path="profile" element={<Profile />} />
                     <Route path="order-management" element={<ShopOrders />} />
                     <Route path="order-management/:orderId" element={<OrderManagementPage />} />
@@ -614,6 +621,7 @@ const App: React.FC = () => {
                               <Route path="/orders" element={<Order />} />
                               <Route path="/track-order" element={<TrackOrder />} />
                               <Route path="/track/:orderId" element={<TrackOrder />} />
+                              <Route path="/orders/:orderId/tracking" element={<OrderTracking />} />
                               <Route path="/refund/:orderId" element={<Refund />} />
                               <Route path="/exchange/:orderId" element={<Exchange />} />
                               <Route path="/review/:orderId" element={<Review />} />
